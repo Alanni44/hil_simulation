@@ -1,0 +1,15 @@
+[Unit]
+Description=HIL 视频注入管理服务（图像注入机，用户级）
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/hil-video-injection-release-20261126
+ExecStart=%h/hil-video-injection-20261126/runtime/python3.12/bin/python3 -m video_injection.management_http --db %h/hil-video-injection-20261126/video.sqlite --port 8766
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

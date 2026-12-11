@@ -1,0 +1,21 @@
+[Unit]
+Description=HIL video injection management HTTP service (image injector host only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hil
+Group=hil
+WorkingDirectory=/opt/hil-video
+ExecStart=/opt/hil-video/runtime/python3.12/bin/python3 -m video_injection.management_http --db /opt/hil-video/data/video.sqlite --port 8766
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=60
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

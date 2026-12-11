@@ -1,0 +1,15 @@
+[Unit]
+Description=HIL 模型机视频管理服务（用户级）
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/桌面/hil-simulator
+ExecStart=%h/桌面/hil-simulator/runtime/python3.12/bin/python3 -m video_injection.management_http --db %h/桌面/hil-simulator/artifacts/video-model-management/video.sqlite --port 8767
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>视频流与图像注入</title>
+  <style>
+    :root { --nav:#0c243e; --blue:#2164a4; --bg:#f3f6fa; --line:#d9e3ed; --text:#1f2937; --muted:#64748b; }
+    * { box-sizing:border-box; } [hidden] { display:none !important; } body { margin:0; font-family:"Microsoft YaHei","Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+    .app { display:flex; min-height:100vh; } aside { width:252px; flex-shrink:0; padding:22px 17px; color:#d6e5f1; background:linear-gradient(180deg,var(--nav),#071827); }
+    aside h1 { color:#fff; font-size:19px; margin:0 0 6px; } aside p { color:#9bb2c8; font-size:13px; line-height:1.7; }
+    aside nav { margin-top:22px; position:sticky; top:20px; } aside .group { padding:14px 10px 5px; color:#8eaac2; font-size:12px; letter-spacing:.08em; }
+    aside button { display:block; width:100%; text-align:left; padding:10px 12px; color:inherit; background:transparent; border:0; font-size:14px; }
+    aside button.active { background:#1e4c76; color:#fff; border-radius:7px; box-shadow:inset 3px 0 #56b9ff; }
+    aside details.nav-more { margin-top:12px; border-top:1px solid rgba(255,255,255,.12); padding-top:8px; }
+    aside details.nav-more summary { cursor:pointer; padding:8px 10px; color:#8eaac2; font-size:12px; letter-spacing:.06em; list-style:none; }
+    aside details.nav-more summary::before { content:"▸ "; } aside details.nav-more[open] summary::before { content:"▾ "; }
+    main { flex:1; min-width:0; max-width:1500px; padding:28px 36px; } h1 { margin:0 0 8px; font-size:22px; color:#163b5e; } h2 { margin:0 0 14px; font-size:17px; color:#183e60; }
+    .muted { color:var(--muted); font-size:14px; line-height:1.5; } .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr)); gap:18px; margin-top:20px; align-items:start; }
+    .grid section { display:contents; } .context { margin-top:16px; padding:10px 14px; border:1px solid var(--line); border-radius:8px; background:white; overflow-wrap:anywhere; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:18px; margin-bottom:14px; box-shadow:0 2px 8px rgba(15,23,42,.05); }
+    form { display:grid; gap:10px; } label { display:grid; gap:5px; font-size:14px; color:#40576c; } input,select,button { font:inherit; border-radius:6px; border:1px solid #cad7e4; padding:9px 10px; min-width:0; }
+    input,select { width:100%; background:#fff; } button { cursor:pointer; background:#2164a4; color:#fff; border-color:#2164a4; } button.secondary { background:white; color:#31465b; border-color:#cad7e4; }
+    .row { display:flex; gap:8px; align-items:end; } .row > label { flex:1; } .row button { white-space:nowrap; } .pair { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .preview { width:100%; aspect-ratio:16/9; background:#0e1721; color:#c6d4e0; border-radius:6px; object-fit:contain; display:block; }
+    .message { position:sticky; top:0; z-index:2; min-height:22px; margin:12px 0 0; padding:8px 12px; background:#fff5e7; color:#77400d; border-radius:6px; font-size:14px; overflow-wrap:anywhere; } .message:empty { display:none; } .items { padding-left:20px; color:#40576c; font-size:14px; line-height:1.7; overflow-wrap:anywhere; }
+    .result { margin:12px 0 0; padding:12px; border:1px solid #9bc9aa; background:#edf9f1; color:#205d34; border-radius:7px; overflow-wrap:anywhere; line-height:1.6; }
+    button:disabled { cursor:not-allowed; opacity:.55; }
+    .note { border-left:4px solid #3e83bd; background:#eef6fd; color:#34516a; padding:11px; border-radius:5px; line-height:1.6; font-size:14px; }
+    @media (max-width:800px) { .app { display:block; } aside { width:auto; padding:14px; } aside nav { position:static; display:flex; flex-wrap:wrap; gap:4px; margin-top:10px; } aside .group { display:none; } aside button { width:auto; padding:8px; } main { padding:18px; } .grid { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>图像注入控制台</h1>
+    <p>4.6 HIL 图像注入模块<br>资源 · 标注 · 触发 · 同步</p>
+    <nav aria-label="视频注入功能导航">
+      <div class="group">资源与策略 (4.6.2.1 / .3.1)</div>
+      <button type="button" data-nav="resources" class="active">视频资源</button>
+      <button type="button" data-nav="annotations">帧预览与 SEI 标注</button>
+      <button type="button" data-nav="policies">注入策略</button>
+      <div class="group">实时注入与接收 (4.6.2.3.2–5)</div>
+      <button type="button" data-nav="simulation">文件视频注入与自检</button>
+      <button type="button" data-nav="gazebo">Gazebo 虚拟相机注入</button>
+      <button type="button" data-nav="target">模型端视频接收</button>
+      <div class="group">追溯与接口</div>
+      <button type="button" data-nav="reports">运行报告追溯</button>
+      <button type="button" data-nav="hardware">本机接口状态</button>
+      <details class="nav-more">
+        <summary>扩展与诊断工具</summary>
+        <button type="button" data-nav="sshfile">文件与模型跨机联调</button>
+        <button type="button" data-nav="algorithm">模型与算法联调</button>
+        <button type="button" data-nav="field">串口草案联调</button>
+      </details>
+    </nav>
+  </aside>
+  <main>
+    <h1 id="viewTitle">视频资源</h1>
+    <div class="muted">管理当前节点（模型机 / 图像注入机独立存储）的视频资源、SEI 标注、注入策略、实时触发与运行追溯。</div>
+    <div class="context muted" id="selectedAsset">当前未选择视频，请先在“视频资源”登记并选择。</div>
+    <div class="message" id="message" role="status" aria-live="polite"></div>
+    <div class="grid">
+      <section>
+        <div class="card" data-view="hardware">
+          <h2>本机接口只读检查</h2>
+          <div class="note">仅检查提供本页面的机器。读取系统设备信息，不打开串口、不发送数据；设备节点不证明接线、电气标准、同步模式或吞吐合格。</div>
+          <button id="refreshHardware" type="button" style="margin-top:14px">读取本机接口</button>
+          <p id="hardwareSummary" class="muted" role="status">尚未读取。</p>
+          <h3>网络接口</h3><ul id="hardwareNetworks" class="items"></ul>
+          <h3>PnP 串口候选</h3><ul id="hardwareSerial" class="items"></ul>
+          <details><summary>其他检查和 PCI 列表</summary><pre id="hardwareDetails" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details>
+        </div>
+        <div class="card" data-view="resources">
+          <h2>已登记视频资源</h2>
+          <div class="row"><label>选择已登记资源<select id="assetSelect"><option value="">请选择视频</option></select></label><button id="refreshAssets" type="button" class="secondary">刷新</button></div>
+          <p class="muted" id="assetInfo">选择视频后可查看帧信息。</p>
+          <details style="margin-top:14px">
+            <summary>上传或登记本地 MP4 文件</summary>
+            <form id="uploadForm" style="margin-top:10px">
+              <label>上传 MP4 文件（不超过 512 MiB）<input name="video" type="file" accept=".mp4,video/mp4" required></label>
+              <div class="row"><label>操作人<input name="operator" required></label><button type="submit">上传并登记</button></div>
+            </form>
+            <p class="muted" style="margin:12px 0 6px">或直接登记本机已有路径：</p>
+            <form id="registerForm">
+              <label>本地视频路径<input name="path" required placeholder="例如：/data/videos/flight.mp4"></label>
+              <div class="row"><label>操作人<input name="operator" required></label><button type="submit">检查并登记</button></div>
+            </form>
+          </details>
+          <details style="margin-top:10px">
+            <summary>一站式自动预处理导入（推荐：MP4 / H.264 / H.265 / RAW）</summary>
+            <div class="muted" style="margin:8px 0">自动完成格式转换、等比缩放补黑边、帧率规范与 SHA-256 哈希入库。</div>
+            <form id="ingestForm">
+              <label>源文件路径<input name="source" required placeholder="例如：/data/videos/aerial.mp4 或 camera.hevc"></label>
+              <div class="pair">
+                <label>源文件类型<select name="source_kind"><option value="auto" selected>自动按扩展名识别</option><option value="mp4">MP4</option><option value="h264">H.264 裸码流</option><option value="hevc">H.265 / HEVC 裸码流</option><option value="raw">RAW 原始视频</option></select></label>
+                <label>目标分辨率<select name="target_resolution"><option value="1920x1080" selected>1920×1080（推荐默认）</option><option value="1280x720">1280×720（向下兼容）</option><option value="640x480">640×480</option></select></label>
+              </div>
+              <div class="pair">
+                <label>目标帧率<select name="target_fps"><option value="30" selected>30 fps（标准）</option><option value="25">25 fps（对齐 250 Hz 整数倍）</option><option value="15">15 fps</option></select></label>
+                <label>源帧率（裸码流/RAW 用）<select name="src_fps"><option value="">无需指定（MP4）</option><option value="30">30 fps</option><option value="25">25 fps</option><option value="15">15 fps</option><option value="10">10 fps</option></select></label>
+              </div>
+              <div class="pair">
+                <label>RAW 像素格式（仅 RAW 用）<select name="pixel_format"><option value="">无需指定</option><option value="yuv420p">yuv420p</option><option value="rgb24">rgb24</option><option value="bgr24">bgr24</option></select></label>
+                <label>RAW 源分辨率（仅 RAW 用）<select name="src_resolution"><option value="">无需指定</option><option value="1920x1080">1920×1080</option><option value="1280x720">1280×720</option><option value="640x480">640×480</option><option value="320x240">320×240</option></select></label>
+              </div>
+              <div class="row"><label>操作人<input name="operator" required></label><button type="submit">自动预处理并登记</button></div>
+            </form>
+            <p id="ingestStatus" class="muted">尚未执行一站式导入。</p>
+          </details>
+          <details style="margin-top:10px">
+            <summary>分步离线导入 RAW / H.264 / H.265 裸码流</summary>
+            <div class="muted" style="margin:8px 0">保留原文件，按声明参数离线转码为 H.264 MP4 并生成来源记录。</div>
+            <form id="rawImportForm">
+              <label>本地 RAW 路径<input name="path" required placeholder="例如：/data/videos/camera.raw"></label>
+              <div class="pair">
+                <label>分辨率<select name="resolution"><option value="1920x1080" selected>1920×1080（推荐）</option><option value="1280x720">1280×720（兼容）</option><option value="640x480">640×480</option><option value="320x240">320×240</option></select></label>
+                <label>像素格式<select name="pixel_format"><option value="yuv420p">yuv420p</option><option value="rgb24">rgb24</option><option value="bgr24">bgr24</option></select></label>
+              </div>
+              <div class="pair">
+                <label>帧率<select name="fps"><option value="30" selected>30 fps</option><option value="25">25 fps（对齐 250 Hz）</option><option value="15">15 fps</option><option value="10">10 fps</option></select></label>
+                <label>操作人<input name="operator" required></label>
+              </div>
+              <button type="submit">转换并登记 RAW</button>
+            </form>
+            <p id="rawImportStatus" class="muted">尚未导入 RAW。</p>
+            <form id="elementaryImportForm" style="margin-top:10px">
+              <label>本地 H.264 / H.265 裸码流路径<input name="path" required placeholder="例如：/data/videos/camera.h264"></label>
+              <div class="pair">
+                <label>编码<select name="codec"><option value="h264">H.264</option><option value="hevc">H.265 / HEVC</option></select></label>
+                <label>帧率<select name="fps"><option value="30" selected>30 fps</option><option value="25">25 fps（对齐 250 Hz）</option><option value="15">15 fps</option><option value="10">10 fps</option></select></label>
+              </div>
+              <div class="row"><label>操作人<input name="operator" required></label><button type="submit">转换并登记码流</button></div>
+            </form>
+            <p id="elementaryImportStatus" class="muted">尚未导入裸码流。</p>
+          </details>
+          <details style="margin-top:10px">
+            <summary>预处理（调整帧率/分辨率）与路径修复</summary>
+            <div class="muted" style="margin:8px 0">等比缩放补黑边生成新资源（推荐 1920×1080，向下兼容 1280×720）。</div>
+            <form id="normalizeForm">
+              <div class="pair">
+                <label>目标分辨率<select name="resolution"><option value="1920x1080" selected>1920×1080（推荐默认）</option><option value="1280x720">1280×720（向下兼容）</option><option value="640x480">640×480</option></select></label>
+                <label>目标帧率<select name="fps"><option value="30" selected>30 fps（标准）</option><option value="25">25 fps（对齐 250 Hz 整数倍）</option><option value="15">15 fps</option></select></label>
+              </div>
+              <div class="row"><label>操作人<input name="operator" required></label><button type="submit">转换并登记</button></div>
+            </form>
+            <p id="normalizeStatus" class="muted">尚未转换。</p>
+            <form id="relinkForm" style="margin-top:10px">
+              <label>文件移动后修复路径（须 SHA-256 一致）<input name="path" required></label>
+              <div class="row"><label>操作人<input name="operator" required></label><button type="submit">修复路径</button></div>
+            </form>
+            <button id="showPathHistory" type="button" class="secondary" style="margin-top:10px">查看路径记录</button>
+            <ul id="pathHistory" class="items"></ul>
+          </details>
+        </div>
+        <div class="card" data-view="annotations">
+          <h2>帧预览与标注</h2>
+          <img id="preview" class="preview" alt="所选视频帧预览">
+          <div class="row" style="margin-top:12px"><label>帧号<input id="frameIndex" type="number" min="0" value="0"></label><button id="showFrame" type="button" class="secondary">查看帧</button></div>
+          <p id="frameInfo" class="muted">尚未选择视频。</p>
+          <form id="annotationForm">
+            <div class="pair"><label>标注<input name="label" required placeholder="目标出现"></label><label>飞行阶段<input name="phase" required placeholder="巡航"></label></div>
+            <div class="pair"><label>目标编号<input name="target"></label><label>操作人<input name="operator" required></label></div>
+            <div class="pair"><label>目标类别<input name="category"></label><label>任务事件<input name="event"></label></div>
+            <div class="muted">目标框使用原视频像素坐标：左上角及宽、高；如填写请填完整。</div>
+            <div class="pair"><label>左上角 X<input name="box_x" type="number" min="0" step="1"></label><label>左上角 Y<input name="box_y" type="number" min="0" step="1"></label></div>
+            <div class="pair"><label>宽（像素）<input name="box_width" type="number" min="1" step="1"></label><label>高（像素）<input name="box_height" type="number" min="1" step="1"></label></div>
+            <div class="pair"><label>经度（度）<input name="longitude" type="number" min="-180" max="180" step="any"></label><label>纬度（度）<input name="latitude" type="number" min="-90" max="90" step="any"></label></div>
+            <div class="pair"><label>坐标系说明<input name="coordinate_system" placeholder="例如：WGS84"></label><label>姿态说明<input name="attitude" placeholder="注明坐标系、角度或单位"></label></div>
+            <label>备注<input name="notes"></label>
+            <button type="submit">保存标注</button>
+          </form>
+          <ul id="annotations" class="items"></ul>
+        </div>
+      </section>
+      <section>
+        <div class="card" data-view="policies">
+          <h2>注入策略</h2>
+          <div class="note">策略保存在准备目录中。实时触发、同步、发送和设备消费尚需运行链路及目标设备联调。</div>
+          <form id="policyForm" style="margin-top:14px">
+            <label>试验 ID<input name="run_id" required></label>
+            <div class="pair"><label>模型版本<input name="model_version" required></label><label>场景版本<input name="scene_version" required></label></div>
+            <label>触发方式<select name="trigger_kind" id="triggerKind"><option value="MANUAL">手动</option><option value="MODEL_STEP">模型步号</option><option value="EVENT">飞行事件</option></select></label>
+            <label id="triggerLabel" hidden>触发值<input name="trigger_value" id="triggerValue"></label>
+            <label style="display:flex;align-items:center"><input name="loop" type="checkbox" style="width:auto">循环播放</label>
+            <label>操作人<input name="operator" required></label>
+            <button type="submit">保存策略</button>
+          </form>
+          <div id="policyStatus" class="result" role="status" aria-live="polite" hidden></div>
+        </div>
+        <div class="card" data-view="policies">
+          <h2>试验策略查询</h2>
+          <form id="queryForm" class="row"><label>试验 ID<input name="run_id" required></label><button type="submit" class="secondary">查询</button></form>
+          <ul id="policies" class="items"></ul>
+        </div>
+        <div class="card" data-view="sshfile">
+          <h2>文件视频与模型状态跨机联调</h2>
+          <div class="note">仅供受控软件诊断：模型机按注入端请求读取真实 C 核状态，经 SSH 发送观察步号；注入机读取自己的视频目录并以未加密 RTP 发回。观察不代表接收时刻的模型状态，不能替代 RS422 或正式同步。先启动模型和模型端接收，使用相同试验 ID；策略及视频必须已在注入机登记。远端报告目录必须已存在。</div>
+          <form id="sshFileRunForm" style="margin-top:14px">
+            <div class="pair"><label>注入机 SSH 目标<input name="ssh_target" placeholder="user@192.168.100.154" required></label><label>已有 SSH 控制套接字（可留空）<input name="control_socket" placeholder="/tmp/hil-image-ssh-1000"></label></div>
+            <button type="button" class="secondary" id="discoverSshFileDeployment">读取注入机正式服务路径</button>
+            <label>注入机兼容软件目录<input name="remote_dir" placeholder="注入机上的绝对路径" required></label>
+            <label>注入机 Python 解释器<input name="remote_python" placeholder="注入机上的绝对路径" required></label>
+            <label>注入机视频目录数据库<input name="remote_db" placeholder="注入机上的 SQLite 绝对路径" required></label>
+            <label>注入机报告目录<input name="remote_report_dir" placeholder="注入机上已存在的目录绝对路径" required></label>
+            <label>注入机策略 ID<input name="policy" required></label>
+            <div class="pair"><label>注入机源 IPv4<input name="source" required></label><label>模型机接收 IPv4<input name="destination" required></label></div>
+            <div class="pair"><label>注入机出口网卡<input name="interface" placeholder="eno1" required></label><label>模型机 RTP 接收端口<input name="port" type="number" min="1" max="65535" value="5004" required></label></div>
+            <div class="pair"><label>本机 C 模型状态端口<input name="model_port" type="number" min="1" max="65535" required></label><label>最长观察秒数<input name="seconds" type="number" min="0.1" max="3600" step="0.1" value="10" required></label></div>
+            <div class="pair"><label>状态请求间隔（毫秒）<input name="poll_ms" type="number" min="0.1" max="1000" step="0.1" value="1" required></label><label>允许迟到步数<select name="max_late_steps"><option value="0">0</option><option value="1">1</option></select></label></div>
+            <label style="display:flex;align-items:center"><input name="clock_only" type="checkbox" style="width:auto">使用候选轻量模型时钟（需模型核心支持）</label>
+            <p class="muted">默认使用完整状态查询。轻量查询不提供飞参，旧核心不支持时会失败；两种方式均不代表硬件同步或实时验收。</p>
+            <label style="display:flex;align-items:center"><input name="include_model_observation" type="checkbox" style="width:auto">在视频 SEI 中携带模型状态观察（未加密、不认证同步）</label>
+            <p class="muted">默认关闭；须使用完整状态查询。状态按模型提供的 JSON 结构传递，不表示与视频帧物理同步；SEI 超过 16 KiB 时会停止发送。</p>
+            <label>模型机契约 JSON 绝对路径（可留空）<input name="model_contract" placeholder="/模型目录/hil_contract.json"></label>
+            <label style="display:flex;align-items:center"><input name="require_contract_digest" type="checkbox" style="width:auto">严格要求模型自报契约摘要与文件匹配</label>
+            <p class="muted">填写契约可核对模型名称、1 ms 步长和可用的自报摘要；旧核心不报告摘要时，严格模式会拒绝。摘要不证明模型可信或跨机同步。</p>
+            <div class="pair"><label>策略触发方式<select name="trigger"><option value="MANUAL">手动策略</option><option value="EVENT">事件策略</option><option value="MODEL_STEP">模型步号策略</option></select></label><label>事件名称（须与策略一致）<input name="event"></label></div>
+            <label style="display:flex;align-items:center"><input name="external_enable" type="checkbox" style="width:auto">等待注入机外部手动或事件触发（不在启动时模拟触发）</label>
+            <div class="pair"><label>注入机触发监听 IPv4<input name="external_bind" placeholder="192.168.100.154"></label><label>触发端口（0 为自动选择）<input name="external_port" type="number" min="0" max="65535" value="0"></label></div>
+            <div class="pair"><label>注入机密钥文件绝对路径<input name="external_key_path"></label><label>允许的客户端 ID<input name="external_client_id"></label></div>
+            <label>触发传输<select name="external_transport"><option value="udp">UDP</option><option value="tcp">TCP</option></select></label>
+            <label style="display:flex;align-items:center"><input name="external_acknowledge" type="checkbox" style="width:auto">已确认在注入机开启触发监听</label>
+            <p class="muted">外部触发默认关闭，仅支持手动或事件策略；密钥须预先放在注入机。等待页面显示监听地址后再发送触发，响应未认证，不能作为视频接收证明。</p>
+            <label style="display:flex;align-items:center"><input name="acknowledge" type="checkbox" style="width:auto" required>已确认非同步诊断、网络发送及远端报告写入</label>
+            <button type="submit">启动文件跨机联调</button>
+          </form>
+          <button id="triggerSshFileRun" type="button" class="secondary" style="margin-top:10px" disabled>触发文件视频</button>
+          <button id="stopSshFileRun" type="button" class="secondary" style="margin-top:10px" disabled>停止联调</button>
+          <p id="sshFileControlStatus" class="muted" role="status"></p>
+          <p id="sshFileRunStatus" class="muted" style="white-space:pre-wrap" role="status">尚未启动。</p>
+        </div>
+        <div class="card" data-view="gazebo">
+          <h2>模型位姿桥</h2>
+          <div class="note">先启动 Gazebo 和 C 模型。位姿桥只读取模型状态并移动 Gazebo 摄像机载体，不控制模型；停止后载体停在最后的位置。原点为模型 NED 原点在场景中的 ENU 坐标，须与实际场景和模型匹配。该映射不证明图像与模型时间同步。</div>
+          <label>导入模型接入配置 JSON<input id="modelBindingFile" type="file" accept=".json,application/json"></label>
+          <button id="applyModelBinding" type="button" class="secondary">检查并填入模型配置</button>
+          <p id="modelBindingStatus" class="muted" role="status">配置只填入表单，不启动模型或移动载体；相机和运行模型仍须分别检查。</p>
+          <form id="gazeboPoseForm" style="margin-top:14px">
+            <div class="pair"><label>模型状态端口<input name="model_port" type="number" min="1" max="65535" required></label><label>Gazebo 载体名称<input name="entity" value="camera_carrier" required></label></div>
+            <label>运行模型对应的契约 JSON 绝对路径<input name="contract" placeholder="/模型路径/hil_contract.json" required></label>
+            <div class="pair"><label>场景原点 X（米）<input name="origin_x" type="number" step="any" required></label><label>场景原点 Y（米）<input name="origin_y" type="number" step="any" required></label></div>
+            <label>场景原点 Z（米）<input name="origin_z" type="number" step="any" required></label>
+            <div class="pair"><label>更新间隔（秒）<input name="interval" type="number" min="0.1" max="10" step="0.1" value="0.2" required></label><label>最长运行秒数<input name="seconds" type="number" min="0.1" max="3600" step="0.1" value="60" required></label></div>
+            <label style="display:flex;align-items:center"><input name="require_contract_digest" type="checkbox" style="width:auto">严格要求模型报告并匹配构建契约摘要（旧模型可能不支持）</label>
+            <button id="checkPoseModel" type="button" class="secondary">只读检查模型与契约</button>
+            <p id="poseModelCheckStatus" class="muted" style="white-space:pre-wrap" role="status">检查不移动 Gazebo 载体，也不证明同步。</p>
+            <label style="display:flex;align-items:center"><input name="acknowledge" type="checkbox" style="width:auto" required>已确认坐标原点和载体移动影响</label>
+            <button type="submit">启动位姿桥</button>
+          </form>
+          <button id="stopGazeboPose" type="button" class="secondary" style="margin-top:10px" disabled>停止位姿桥</button>
+          <p id="gazeboPoseStatus" class="muted" style="white-space:pre-wrap" role="status">尚未启动。</p>
+        </div>
+        <div class="card" data-view="gazebo">
+          <h2>Gazebo 跨机视频联调</h2>
+          <div class="note">先启动本机 Gazebo、模型及模型端接收，试验 ID 和 RTP 端口须与接收端一致。默认经隔离网口直连 TCP（YUV420P，可选回退 SSH 管道）将图像发送到注入机编码，再以未加密 RTP + SEI 发回接收端。本联调不替代实体板卡硬件同步验收。</div>
+          <p id="gazeboAnnotationConfig" class="muted">正在查询标注提供者配置……</p>
+          <button id="useTargetForGazebo" type="button" class="secondary" style="margin-top:10px" disabled>使用当前模型端接收参数</button>
+          <p class="muted">模型端进入“已监听”后可复制地址、端口和试验 ID；回环地址无法供注入机跨机发送。</p>
+          <form id="gazeboRunForm" style="margin-top:14px">
+            <div class="pair"><label>注入机 SSH 目标<input name="ssh_target" placeholder="user@192.168.100.154" required></label><label>已有 SSH 控制套接字（可留空）<input name="control_socket" placeholder="/tmp/hil-image-ssh-1000"></label></div>
+            <button type="button" class="secondary" id="discoverGazeboDeployment">读取注入机正式服务路径</button>
+            <label>注入机已部署的软件目录<input name="remote_dir" placeholder="注入机上的绝对路径" required></label>
+            <label>注入机 Python 解释器<input name="remote_python" placeholder="注入机上的 Python 绝对路径" required></label>
+            <div class="pair"><label>注入机源 IPv4<input name="source" placeholder="192.168.100.154" required></label><label>模型端接收 IPv4<input name="destination" placeholder="192.168.100.181" required></label></div>
+            <div class="pair"><label>注入机出口网卡<input name="interface" placeholder="eno1" required></label><label>接收 RTP 端口<input name="port" type="number" min="1" max="65535" value="5004" required></label></div>
+            <div class="pair"><label>试验 ID<input name="run_id" required></label><label>模型状态端口（可留空）<input name="model_port" type="number" min="1" max="65535"></label></div>
+            <label>模型机契约 JSON 绝对路径（可留空）<input name="model_contract" placeholder="/模型路径/hil_contract.json"></label>
+            <label style="display:flex;align-items:center"><input name="require_model_contract_digest" type="checkbox" style="width:auto">要求视频门控模型自报并匹配契约摘要</label>
+            <p class="muted">填写契约须同时填写模型状态端口；应与位姿桥使用同一模型。摘要匹配不证明视频与模型同步。</p>
+            <label style="display:flex;align-items:center"><input name="bind_active_pose" type="checkbox" style="width:auto">启动时沿用当前运行中的位姿桥模型和契约</label>
+            <p class="muted">关联时沿用位姿桥设置并核对桥启动时的契约摘要；桥停止或退出时会请求停止关联视频，已发送的帧无法撤回。此关联不证明同拍。</p>
+            <label>Gazebo 相机话题<input name="topic" value="/gazebo/hil_city/camera_carrier/camera_mount/forward_camera/image" required></label>
+            <div class="pair">
+              <label>最长运行秒数<input name="seconds" type="number" min="0.1" max="3580" step="0.1" value="30" required></label>
+              <label>目标帧率<select name="fps"><option value="25" selected>25 fps（对齐 250 Hz 整数倍，推荐）</option><option value="30">30 fps（标准）</option><option value="15">15 fps</option><option value="10">10 fps</option></select></label>
+            </div>
+            <div class="pair">
+              <label>输出分辨率<select name="resolution"><option value="1920x1080" selected>1920×1080（推荐默认）</option><option value="1280x720">1280×720（向下兼容）</option></select></label>
+              <label>实时选帧策略<select name="selection_policy"><option value="WAIT_NEW" selected>等待新帧并限制最高发送频率（推荐）</option><option value="STRICT_SLOT">严格对齐目标时隙</option></select></label>
+            </div>
+            <label style="display:flex;align-items:center"><input name="direct_tcp" type="checkbox" checked style="width:auto">使用隔离网口直连 TCP 传输 YUV420P 原始帧（不走 SSH 管道）</label>
+            <label style="display:flex;align-items:center"><input name="camera_geometry" type="checkbox" style="width:auto">携带相机缩放与补边信息（注入机必须支持；不包含相机标定）</label>
+            <details><summary>Gazebo 同时间状态诊断（默认关闭）</summary>
+              <div class="note">需预先在隔离场景加载状态插件。输出的是 Gazebo 世界实体状态，不是飞行模型状态；未匹配帧会跳过，时间回退时停止。</div>
+              <p class="muted">模型机已提供固定翼生成模型示例场景；场景中的模型是独立实例，不是运行中的 C 核心或实际飞控。启动方法见视频模块说明；启用下方“同消息图像和状态”及“同时携带隔离仿真步模型状态”可使用该场景的数据。</p>
+              <label style="display:flex;align-items:center"><input name="sampled_state_enable" type="checkbox" style="width:auto">携带 Gazebo 诊断状态</label>
+              <div class="pair"><label>状态话题<input name="sampled_state_topic" value="/gazebo/hil_city/hil/camera_sampled_state"></label><label>实体名称<input name="sampled_state_entity" value="camera_carrier"></label></div>
+              <label style="display:flex;align-items:center"><input name="sampled_paired_enable" type="checkbox" style="width:auto">使用同消息图像和状态（需新版诊断插件）</label>
+              <label>成对图像话题<input name="sampled_paired_topic" value="/gazebo/hil_city/hil/camera_paired_diagnostic"></label>
+              <label style="display:flex;align-items:center"><input name="sampled_state_model" type="checkbox" style="width:auto">同时携带隔离仿真步模型状态（非正式 C 核心）</label>
+            </details>
+            <details><summary>外部触发（默认关闭）</summary>
+              <div class="note">监听在注入机上；使用预先放置的共享密钥，RTP 视频不加密。响应仅表示门控开启，首帧、接收和同步状态须另查报告。仅限可信隔离网络。</div>
+              <label style="display:flex;align-items:center"><input name="trigger_enable" type="checkbox" style="width:auto">启用外部触发</label>
+              <div class="pair"><label>注入机监听 IPv4<input name="trigger_bind" placeholder="192.168.100.154"></label><label>端口（0 自动分配）<input name="trigger_port" type="number" min="0" max="65535" value="0"></label></div>
+              <label>注入机共享密钥文件绝对路径<input name="trigger_key_path" placeholder="/注入机/安全目录/trigger.key"></label>
+              <div class="pair"><label>客户端 ID<input name="trigger_client_id"></label><label>传输<select name="trigger_transport"><option value="udp">UDP</option><option value="tcp">TCP</option></select></label></div>
+              <div class="pair"><label>触发方式<select name="trigger_kind"><option value="MANUAL">手动</option><option value="EVENT">事件</option></select></label><label>事件名称（事件模式必填）<input name="trigger_value"></label></div>
+              <label style="display:flex;align-items:center"><input name="trigger_single_frame" type="checkbox" style="width:auto">手动逐帧：每次触发发送一帧（需新版注入机程序）</label>
+              <label style="display:flex;align-items:center"><input name="trigger_control" type="checkbox" style="width:auto">允许认证客户端暂停、恢复和停止视频发送（不暂停或停止 Gazebo 或模型）</label>
+              <label style="display:flex;align-items:center"><input name="trigger_acknowledge" type="checkbox" style="width:auto">已确认注入机监听地址、密钥和隔离网络影响</label>
+            </details>
+            <label style="display:flex;align-items:center"><input name="acknowledge" type="checkbox" style="width:auto" required>已确认网络发送影响与远端报告写入</label>
+            <button type="submit">启动 Gazebo 联调</button>
+          </form>
+          <button id="stopGazeboRun" type="button" class="secondary" style="margin-top:10px" disabled>停止联调</button>
+          <button id="triggerGazeboRun" type="button" class="secondary" style="margin-top:10px" disabled>发送配置的触发</button>
+          <button id="pauseGazeboRun" type="button" class="secondary" style="margin-top:10px" disabled>暂停视频发送</button>
+          <button id="resumeGazeboRun" type="button" class="secondary" style="margin-top:10px" disabled>恢复视频发送</button>
+          <button id="externalStopGazeboRun" type="button" class="secondary" style="margin-top:10px" disabled>外部停止视频发送</button>
+          <p id="gazeboControlStatus" class="muted" role="status">控制响应未认证；不要在结果未知时盲目重试。</p>
+          <p id="gazeboRunStatus" class="muted" style="white-space:pre-wrap" role="status">尚未启动。</p>
+        </div>
+        <div class="card" data-view="target">
+          <h2>模型端视频接收与算法处理</h2>
+          <div class="note">本页在运行管理服务的机器上监听视频。Python 算法模式须由服务启动者配置可信算法；Simulink 模式须先运行本机接收块。均需等待“已监听”后再发送，不证明模型已应用结果或硬件同步。</div>
+          <form id="targetRunForm" style="margin-top:14px">
+            <label>接收模式<select name="mode"><option value="simulink">Simulink 接收块</option><option value="algorithm">可信 Python 算法</option></select></label>
+            <label>本机 Simulink 接收块 TCP 端口（仅 Simulink 模式）<input name="sink_port" type="number" min="1" max="65535" value="19001"></label>
+            <label style="display:flex;align-items:center"><input name="warmup" type="checkbox" style="width:auto">启用新版 Simulink 接收块预热（旧版不支持）</label>
+            <div class="pair"><label>本机接收 IPv4<input name="bind" value="127.0.0.1" required></label><label>RTP 端口（0 自动分配）<input name="port" type="number" min="0" max="65535" value="5004" required></label></div>
+            <label>备用发送源 IPv4（不启用备用链路时留空）<input name="backup_source" placeholder="图像注入机备用网卡的源地址"></label>
+            <p class="muted">仅允许同一 RTP 会话单向切换至指定备用源；不能检测目标离线，也不代表实体链路已验证。</p>
+            <div class="pair"><label>试验 ID（与发送策略一致）<input name="run_id" required></label><label>最长接收秒数<input name="seconds" type="number" min="0.1" max="3500" step="0.1" value="60" required></label></div>
+            <label>解码器<select name="decoder"><option value="process">逐帧 FFmpeg 进程</option><option value="native57">FFmpeg 3 持续解码库</option></select></label>
+            <label>接收待处理缓冲帧数（1–8）<input name="queue_frames" type="number" min="1" max="8" value="1" required></label>
+            <p class="muted">缓冲可吸收短时波动，也会增加延迟和内存占用；满时仍会丢帧。</p>
+            <label style="display:flex;align-items:center"><input name="acknowledge" type="checkbox" style="width:auto" required>已确认监听地址、端口及试验网络影响</label>
+            <button type="submit">启动模型端接收</button>
+          </form>
+          <button id="stopTargetRun" type="button" class="secondary" style="margin-top:10px" disabled>停止接收并保存报告</button>
+          <p id="targetRunStatus" class="muted">尚未启动。</p>
+        </div>
+        <div class="card" data-view="simulation">
+          <h2>本机单帧联调</h2>
+          <div class="note">选择左侧视频和帧，填写该视频的手动策略。步号为人工输入，仅发送到本机 UDP，不连接真实设备。</div>
+          <form id="singleFrameForm" style="margin-top:14px">
+            <label>手动策略 ID<input name="policy_id" required></label>
+            <div class="pair"><label>人工模拟步号<input name="model_step" type="number" min="0" step="1" value="0" required></label><label>本机接收端口<input name="port" type="number" min="1" max="65535" value="5004" required></label></div>
+            <button type="submit">发送所选帧到本机</button>
+          </form>
+          <p id="singleFrameStatus" class="muted">尚未发送。</p>
+        </div>
+        <div class="card" data-view="field">
+          <h2>异步串口同步帧草案联调</h2>
+          <div class="note">此入口使用普通异步 8N1 串口，不是标书同步 RS422 板卡驱动，不能用于声称板卡适配完成。会临时配置指定串口；填写网络地址后会向目标发送视频。仅限已确认接线及允许测试的隔离环境；事件为人工提供，不是模型事件。</div>
+          <form id="fieldRunForm" style="margin-top:14px">
+            <label>策略 ID<input name="policy_id" required></label>
+            <div class="pair"><label>主同步串口<input name="primary" required placeholder="/dev/tty..."></label><label>备用同步串口<input name="secondary" required placeholder="/dev/tty..."></label></div>
+            <div class="pair"><label>波特率<input name="baud" type="number" min="1" value="115200" required></label><label>同步格式<select name="sync_format"><option value="v1">V1：步号</option><option value="v2">V2：步号及飞参</option></select></label></div>
+            <div class="pair"><label>观察超时（毫秒）<input name="timeout_ms" type="number" min="1" value="1000" required></label><label>首帧等待（毫秒）<input name="initial_timeout_ms" type="number" min="1" value="5000" required></label></div>
+            <div class="pair"><label>最长时长（秒）<input name="seconds" type="number" min="0.1" max="3600" step="0.1" value="10" required></label><label>接收端口<input name="port" type="number" min="1" max="65535" value="5004" required></label></div>
+            <label>允许迟到步数<select name="max_late_steps"><option value="0">0：严格计划步</option><option value="1">1：允许晚一步（非同步验收）</option></select></label>
+            <label style="display:flex;align-items:center"><input name="manual" type="checkbox" style="width:auto">收到运行状态时提供手动触发</label>
+            <label>启动时人工事件（可留空）<input name="event"></label>
+            <details><summary>网络输出配置（留空则本机回环）</summary>
+              <div class="pair"><label>主路目标 IPv4<input name="network_destination"></label><label>主路本机 IPv4<input name="network_source"></label></div>
+              <label>主路网卡<input name="output_interface"></label>
+              <p class="muted">如需单向主备，以下四项须全部填写，接收端也须允许备用源。</p>
+              <div class="pair"><label>备用目标 IPv4<input name="backup_destination"></label><label>备用端口<input name="backup_port" type="number" min="1" max="65535"></label></div>
+              <div class="pair"><label>备用本机 IPv4<input name="backup_source"></label><label>备用网卡<input name="backup_interface"></label></div>
+            </details>
+            <label>操作人<input name="operator" required></label>
+            <label style="display:flex;align-items:center"><input name="acknowledge" type="checkbox" style="width:auto" required>已确认串口、目标地址和试验环境</label>
+            <button type="submit">启动 RS422 草案联调</button>
+          </form>
+          <button id="stopFieldRun" type="button" class="secondary" style="margin-top:10px" disabled>停止现场联调</button>
+          <p id="fieldRunStatus" class="muted">尚未启动。</p>
+        </div>
+        <div class="card" data-view="algorithm">
+          <h2>本机模型与算法联调</h2>
+          <div class="note">使用已运行的本机 C 模型和管理服务启动时配置的可信算法；视频仅经本机回环，事件为人工模拟，不证明硬件同步或算法正确性。未配置算法时无法启动。</div>
+          <form id="algorithmRunForm" style="margin-top:14px">
+            <label>策略 ID<input name="policy_id" required></label>
+            <div class="pair"><label>本机模型管理端口<input name="model_port" type="number" min="1" max="65535" required></label><label>最长运行秒数<input name="seconds" type="number" min="0.1" max="60" step="0.1" value="5" required></label></div>
+            <div class="pair"><label>解码器<select name="decoder"><option value="process">逐帧 FFmpeg 进程</option><option value="native57">FFmpeg 3 持续解码库</option></select></label><label>允许迟到步数<select name="max_late_steps"><option value="0">0：严格计划步</option><option value="1">1：允许迟到一步</option></select></label></div>
+            <label>人工模拟事件（仅事件策略填写）<input name="event"></label>
+            <button type="submit">启动本机模型与算法联调</button>
+          </form>
+          <p id="algorithmRunStatus" class="muted">尚未启动。</p>
+        </div>
+        <div class="card" data-view="simulation">
+          <h2>模拟时钟联调</h2>
+          <div class="note">使用模拟时钟，默认输出本机回环；可显式配置跨机网络联调。无论输出到哪里，都不是硬件同步或正式注入。请先启动接收端。</div>
+          <form id="softwareRunForm" style="margin-top:14px">
+            <label>策略 ID<input name="policy_id" required></label>
+            <div class="pair"><label>接收端口<input name="port" type="number" min="1" max="65535" value="5004" required></label><label>模拟时长（秒）<input name="seconds" type="number" min="0.1" max="3600" step="0.1" value="1" required></label></div>
+            <label>模拟起始步号<input name="start_step" type="number" min="0" step="1" value="0" required></label>
+            <label style="display:flex;align-items:center"><input name="manual" type="checkbox" style="width:auto">在起始步发送手动触发</label>
+            <label>起始步模拟事件（可留空）<input name="event"></label>
+            <details><summary>跨机网络联调（留空为本机回环）</summary>
+              <p class="muted">填写后会通过指定网卡向目标真实发送 UDP 视频。仅用于已确认的隔离联调环境，不证明同步或目标消费。</p>
+              <div class="pair"><label>目标 IPv4<input name="network_destination"></label><label>本机源 IPv4<input name="network_source"></label></div>
+              <label>出口网卡<input name="network_interface"></label>
+              <label style="display:flex;align-items:center"><input name="network_acknowledge" type="checkbox" style="width:auto">已确认目标、网卡及网络发送影响</label>
+            </details>
+            <details><summary>外部触发与控制（默认关闭）</summary>
+              <p class="muted">仅适用于模拟时钟软件联调。监听可能向指定网络开放控制端口；请求使用共享密钥，响应未认证。仅在可信隔离环境使用。</p>
+              <label style="display:flex;align-items:center"><input name="external_enable" type="checkbox" style="width:auto">启用外部触发监听</label>
+              <div class="pair"><label>本机监听 IPv4<input name="external_bind" value="127.0.0.1"></label><label>端口（0 自动分配）<input name="external_port" type="number" min="0" max="65535" value="0"></label></div>
+              <label>本机共享密钥文件绝对路径<input name="external_key_path" placeholder="例如：/安全目录/trigger.key"></label>
+              <div class="pair"><label>允许的客户端 ID<input name="external_client_id"></label><label>传输方式<select name="external_transport"><option value="udp">UDP</option><option value="tcp">TCP</option></select></label></div>
+              <label style="display:flex;align-items:center"><input name="external_enable_control" type="checkbox" style="width:auto">允许外部暂停、恢复和停止（不支持复位）</label>
+              <label style="display:flex;align-items:center"><input name="external_acknowledge" type="checkbox" style="width:auto">已确认监听地址、端口和隔离网络影响</label>
+            </details>
+            <button type="submit">启动模拟联调</button>
+          </form>
+          <button id="pauseSoftwareRun" type="button" class="secondary" style="margin-top:10px" disabled>暂停</button>
+          <button id="resumeSoftwareRun" type="button" class="secondary" style="margin-top:10px" disabled>恢复</button>
+          <button id="stopSoftwareRun" type="button" class="secondary" style="margin-top:10px" disabled>停止模拟联调</button>
+          <button id="triggerSoftwareRun" type="button" class="secondary" style="margin-top:10px" disabled>发送手动触发</button>
+          <div class="row"><label>运行中模拟事件<input id="softwareEvent" placeholder="事件名称"></label><button id="sendSoftwareEvent" type="button" class="secondary" disabled>发送事件</button></div>
+          <p id="softwareRunStatus" class="muted">尚未启动。</p>
+          <div class="note">不需要手动启动接收端：一键自检自动使用当前填写的策略触发本机回环，仅核对实际发送的帧。</div>
+          <div class="row"><label>自检时长（秒，最多 5 秒）<input id="loopbackSeconds" type="number" min="0.1" max="5" step="0.1" value="1"></label><button id="loopbackCheck" type="button" class="secondary">一键收发自检</button></div>
+          <p id="loopbackStatus" class="muted">尚未自检。</p>
+        </div>
+        <div class="card" data-view="reports">
+          <h2>视频运行报告</h2>
+          <div class="muted">按试验 ID 查询模拟联调、收发自检、单帧、串口草案和模型算法联调报告；均不代表实体设备消费或同步合格。</div>
+          <form id="reportsForm" class="row"><label>试验 ID<input name="run_id" required></label><button type="submit" class="secondary">查询报告</button></form>
+          <ul id="reports" class="items"></ul>
+        </div>
+        <div class="card" data-view="reports">
+          <h2>跨机收发与算法记录对照</h2>
+          <div class="note">选择 Gazebo 实时源或文件跨机模型观察，输入发送和模型端算法接收运行 ID；双方试验 ID 与帧记录必须对应。仅对照已记录的发送、接收和算法调用，不证明源帧完整、时钟同步、算法正确或模型应用。Simulink 接收模式没有算法记录，不适用本对照。</div>
+          <form id="liveCompareForm">
+            <label>发送类型<select name="source_kind"><option value="GAZEBO">Gazebo 实时源</option><option value="SSH_FILE">文件跨机模型观察</option></select></label>
+            <label>对照类型<select name="comparison_mode"><option value="ALGORITHM">算法逐帧记录</option><option value="DELIVERY">接收端字节确认（不证明模型使用）</option></select></label>
+            <label>发送运行 ID<input name="gazebo_report_id" required></label>
+            <label>模型端接收运行 ID<input name="target_report_id" required></label>
+            <button type="submit">生成对照报告</button>
+          </form>
+          <p id="liveCompareStatus" class="muted" role="status">尚未对照。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+<script src="/video_console.js"></script>
+</body>
+</html>

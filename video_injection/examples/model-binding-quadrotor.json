@@ -1,0 +1,9 @@
+{
+  "format": "HIL_VIDEO_MODEL_BINDING_V1",
+  "model_name": "quadrotor_hil",
+  "contract": "/home/user/桌面/hil-simulator/artifacts/z_mission/model/hil_contract.json",
+  "model_port": 9997,
+  "entity": "camera_carrier",
+  "origin_enu_m": [-166, -166, 24],
+  "camera_topic": "/gazebo/hil_city/camera_carrier/camera_mount/forward_camera/image"
+}
